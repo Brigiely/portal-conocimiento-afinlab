@@ -79,3 +79,54 @@ export function formatearFecha(fecha: Date): string {
     year: "numeric",
   });
 }
+
+export type VistaCalendario = "dia" | "semana" | "mes";
+
+// Obtiene el lunes de la semana seleccionada.
+export function inicioSemana(fecha: Date): Date {
+  const resultado = new Date(
+    fecha.getFullYear(),
+    fecha.getMonth(),
+    fecha.getDate()
+  );
+
+  const desplazamiento = (resultado.getDay() + 6) % 7;
+
+  resultado.setDate(
+    resultado.getDate() - desplazamiento
+  );
+
+  return resultado;
+}
+
+// Obtiene los límites del periodo seleccionado.
+export function obtenerPeriodo(
+  fecha: Date,
+  vista: VistaCalendario
+): { inicio: Date; fin: Date } {
+  const anio = fecha.getFullYear();
+  const mes = fecha.getMonth();
+  const dia = fecha.getDate();
+
+  if (vista === "mes") {
+    return {
+      inicio: new Date(anio, mes, 1),
+      fin: new Date(anio, mes + 1, 0),
+    };
+  }
+
+  if (vista === "semana") {
+    const inicio = inicioSemana(fecha);
+    const fin = new Date(inicio);
+
+    fin.setDate(fin.getDate() + 6);
+
+    return { inicio, fin };
+  }
+
+  return {
+    inicio: new Date(anio, mes, dia),
+    fin: new Date(anio, mes, dia),
+  };
+}
+

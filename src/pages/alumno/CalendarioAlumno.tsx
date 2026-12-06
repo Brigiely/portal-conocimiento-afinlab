@@ -1,5 +1,7 @@
 
 import { useState } from "react";
+import type { FormEvent } from "react";
+
 import { Icon } from "../../components/Icon";
 import type { PageProps } from "../../types";
 
@@ -9,7 +11,178 @@ import {
   generarDiasMes,
   cambiarMes,
   formatearFecha,
+  obtenerPeriodo,
 } from "../../utils/calendario";
+
+import type {
+  VistaCalendario,
+} from "../../utils/calendario";
+
+import {
+  sesionesDemo,
+  fechaClave,
+} from "../../data/sesiones";
+
+import type {
+  Sesion,
+  SolicitudTutoria,
+} from "../../data/sesiones";
+
+const VISTAS: {
+  valor: VistaCalendario;
+  texto: string;
+}[] = [
+  { valor: "dia", texto: "Día" },
+  { valor: "semana", texto: "Semana" },
+  { valor: "mes", texto: "Mes" },
+];
+
+const TIPOS = {
+  clase: {
+    texto: "CLASE",
+    estado: "upcoming",
+    linea: "",
+  },
+  taller: {
+    texto: "TALLER",
+    estado: "workshop",
+    linea: "purple-line",
+  },
+  tutoria: {
+    texto: "TUTORÍA",
+    estado: "pending",
+    linea: "orange-line",
+  },
+  comunidad: {
+    texto: "COMUNIDAD",
+    estado: "community",
+    linea: "green-line",
+  },
+};
+
+function fechaDesdeClave(fecha: string): Date {
+  const [anio, mes, dia] = fecha.split("-").map(Number);
+  return new Date(anio, mes - 1, dia);
+}
+
+function enlaceMeetValido(enlace?: string): boolean {
+  if (!enlace) return false;
+
+  try {
+    const url = new URL(enlace);
+
+    return (
+      url.protocol === "https:" &&
+      url.hostname === "meet.google.com" &&
+      /^\/[a-z]{3}-[a-z]{4}-[a-z]{3}\/?$/.test(
+        url.pathname
+      )
+    );
+  } catch {
+    return false;
+  }
+}
+
+// Tarjeta reutilizable para mostrar una sesión.
+function TarjetaSesion({
+  sesion,
+  confirmada,
+  onConfirmar,
+}: {
+  sesion: Sesion;
+  confirmada: boolean;
+  onConfirmar: () => void;
+}) {
+  const tipo = TIPOS[sesion.tipo];
+
+  const finalizada =
+    new Date(`${sesion.fecha}T${sesion.horaFin}`)
+      .getTime() < Date.now();
+
+  return (
+    <article className="session-card">
+
+      <div className="session-time">
+        <strong>{sesion.horaInicio}</strong>
+        <span>{sesion.horaFin}</span>
+      </div>
+
+      <div
+        className={`session-line ${tipo.linea}`}
+      />
+
+      <div className="session-info min-w-0">
+
+        <div className="session-tags flex-wrap">
+          <span className={`status ${tipo.estado}`}>
+            {tipo.texto}
+          </span>
+
+          <span>
+            {sesion.modalidad === "virtual"
+              ? "VIRTUAL"
+              : "PRESENCIAL"}
+          </span>
+
+          {finalizada && <span>FINALIZADA</span>}
+        </div>
+
+        <h3>{sesion.titulo}</h3>
+
+        <p>
+          {sesion.instructor} · {sesion.taller}
+        </p>
+
+        {sesion.ubicacion && (
+          <p>{sesion.ubicacion}</p>
+        )}
+
+        <div className="session-buttons flex-wrap">
+
+          {sesion.modalidad === "virtual" && (
+            enlaceMeetValido(sesion.enlaceMeet)
+              ? (
+                <a
+                  className="meet-button"
+                  href={sesion.enlaceMeet}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <Icon name="play" size={14} />
+                  Entrar por Google Meet
+                </a>
+              )
+              : (
+                <button
+                  type="button"
+                  className="meet-button"
+                  disabled
+                  title="El instructor aún no ha asignado un enlace"
+                >
+                  <Icon name="play" size={14} />
+                  Meet no disponible
+                </button>
+              )
+          )}
+
+          <button
+            type="button"
+            className="outline-button"
+            disabled={finalizada}
+            aria-pressed={confirmada}
+            onClick={onConfirmar}
+          >
+            {confirmada
+              ? "✓ Asistencia confirmada"
+              : "Confirmar asistencia"}
+          </button>
+
+        </div>
+
+      </div>
+    </article>
+  );
+}
 
 export default function CalendarioAlumno({
   connected,
@@ -28,10 +201,65 @@ export default function CalendarioAlumno({
     )
   );
 
+  const [vista, setVista] =
+    useState<VistaCalendario>("dia");
+
+  const [confirmaciones, setConfirmaciones] =
+    useState<string[]>([]);
+
+  const [solicitudes, setSolicitudes] =
+    useState<SolicitudTutoria[]>([]);
+
+  const [mostrarTutoria, setMostrarTutoria] =
+    useState(false);
+
+  const [aviso, setAviso] = useState("");
+  const [error, setError] = useState("");
+
+  const [tema, setTema] = useState("");
+  const [fechaTutoria, setFechaTutoria] =
+    useState(fechaClave(hoy));
+
+  const [horaTutoria, setHoraTutoria] =
+    useState("10:00");
+
+  const [mensaje, setMensaje] = useState("");
+
   const dias = generarDiasMes(
     mesVisible.getFullYear(),
     mesVisible.getMonth()
   );
+
+  const periodo = obtenerPeriodo(
+    fechaSeleccionada,
+    vista
+  );
+
+  const inicio = fechaClave(periodo.inicio);
+  const fin = fechaClave(periodo.fin);
+
+  const sesionesVisibles = sesionesDemo
+    .filter(
+      sesion =>
+        sesion.fecha >= inicio &&
+        sesion.fecha <= fin
+    )
+    .sort(
+      (a, b) =>
+        `${a.fecha}T${a.horaInicio}`.localeCompare(
+          `${b.fecha}T${b.horaInicio}`
+        )
+    );
+
+  const fechasConEventos = new Set(
+    sesionesDemo.map(sesion => sesion.fecha)
+  );
+
+  const fechasVisibles = [
+    ...new Set(
+      sesionesVisibles.map(sesion => sesion.fecha)
+    ),
+  ];
 
   function seleccionarFecha(fecha: Date) {
     setFechaSeleccionada(fecha);
@@ -45,14 +273,93 @@ export default function CalendarioAlumno({
     );
   }
 
-  function irAHoy() {
-    seleccionarFecha(new Date());
+  function confirmarAsistencia(id: string) {
+    const confirmada = confirmaciones.includes(id);
+
+    setConfirmaciones(actual =>
+      confirmada
+        ? actual.filter(item => item !== id)
+        : [...actual, id]
+    );
+
+    setAviso(
+      confirmada
+        ? "Confirmación cancelada en la demostración."
+        : "Asistencia confirmada en la demostración."
+    );
   }
+
+  function abrirTutoria() {
+    setFechaTutoria(
+      fechaClave(fechaSeleccionada) >= fechaClave(new Date())
+        ? fechaClave(fechaSeleccionada)
+        : fechaClave(new Date())
+    );
+
+    setError("");
+    setMostrarTutoria(true);
+  }
+
+  function solicitarTutoria(evento: FormEvent) {
+    evento.preventDefault();
+    setError("");
+
+    if (!tema.trim() || !mensaje.trim()) {
+      setError("Completa el tema y el mensaje.");
+      return;
+    }
+
+    const fechaSolicitada = new Date(
+      `${fechaTutoria}T${horaTutoria}`
+    );
+
+    if (
+      !Number.isFinite(fechaSolicitada.getTime()) ||
+      fechaSolicitada.getTime() <= Date.now()
+    ) {
+      setError("Selecciona una fecha y hora futura.");
+      return;
+    }
+
+    const nueva: SolicitudTutoria = {
+      id: crypto.randomUUID(),
+      tema: tema.trim(),
+      fecha: fechaTutoria,
+      hora: horaTutoria,
+      mensaje: mensaje.trim(),
+      estado: "pendiente",
+    };
+
+    setSolicitudes(actual => [...actual, nueva]);
+
+    setTema("");
+    setMensaje("");
+    setMostrarTutoria(false);
+
+    setAviso(
+      "Solicitud registrada en la demostración. " +
+      "Todavía no se ha enviado al instructor."
+    );
+  }
+
+  const tituloAgenda =
+    vista === "dia"
+      ? (
+        mismaFecha(fechaSeleccionada, hoy)
+          ? "Hoy, "
+          : ""
+      ) + formatearFecha(fechaSeleccionada)
+      : vista === "mes"
+        ? `${MESES[fechaSeleccionada.getMonth()]} ${
+            fechaSeleccionada.getFullYear()
+          }`
+        : `${formatearFecha(periodo.inicio)} — ${
+            formatearFecha(periodo.fin)
+          }`;
 
   return (
     <div className="content calendar-page">
 
-      {/* Encabezado */}
       <section className="page-intro calendar-intro">
         <div>
           <span className="date-label">
@@ -62,39 +369,61 @@ export default function CalendarioAlumno({
           <h1>Calendario <em>& encuentros.</em></h1>
 
           <p>
-            Organiza tus sesiones, tutorías y espacios
-            de investigación.
+            Organiza tus sesiones, tutorías y
+            espacios de investigación.
           </p>
         </div>
 
-        <div className="calendar-actions">
+        <div className="calendar-actions flex-wrap">
+
           <button
-            className="secondary-button"
-            onClick={irAHoy}
             type="button"
+            className="secondary-button"
+            onClick={() => seleccionarFecha(new Date())}
           >
             <Icon name="calendar" size={16} />
             Hoy
           </button>
 
           <button
-            className="primary-button"
             type="button"
-            disabled
-            title="Disponible en una próxima etapa"
+            className="primary-button"
+            onClick={abrirTutoria}
           >
             <Icon name="plus" size={17} />
             Solicitar tutoría
           </button>
+
         </div>
       </section>
 
+      <p className="text-sm opacity-70 mb-4">
+        Modo demostración: sesiones y registros
+        provisionales, sin conexión a la base de datos.
+      </p>
+
+      {aviso && (
+        <div
+          role="status"
+          className="rounded-xl bg-lime-100 text-green-950 p-4 mb-4 flex items-center justify-between gap-3"
+        >
+          <span>{aviso}</span>
+
+          <button
+            type="button"
+            aria-label="Cerrar aviso"
+            onClick={() => setAviso("")}
+            className="cursor-pointer"
+          >
+            ×
+          </button>
+        </div>
+      )}
+
       <section className="calendar-layout">
 
-        {/* Panel lateral */}
         <aside className="calendar-tools">
 
-          {/* Calendario mensual */}
           <div className="month-card">
 
             <div className="month-heading">
@@ -102,7 +431,6 @@ export default function CalendarioAlumno({
                 <span>
                   {MESES[mesVisible.getMonth()].toUpperCase()}
                 </span>
-
                 <strong>
                   {mesVisible.getFullYear()}
                 </strong>
@@ -138,45 +466,52 @@ export default function CalendarioAlumno({
             <div className="week-labels">
               {["L", "M", "M", "J", "V", "S", "D"].map(
                 (dia, i) => (
-                  <span key={`${dia}-${i}`}>
-                    {dia}
-                  </span>
+                  <span key={`${dia}-${i}`}>{dia}</span>
                 )
               )}
             </div>
 
             <div className="month-grid">
+
               {dias.map(({ fecha, perteneceAlMes }) => {
                 const seleccionada = mismaFecha(
                   fecha,
                   fechaSeleccionada
                 );
 
+                const tieneEvento = fechasConEventos.has(
+                  fechaClave(fecha)
+                );
+
                 return (
                   <button
                     type="button"
-                    key={fecha.getTime()}
+                    key={fechaClave(fecha)}
                     onClick={() => seleccionarFecha(fecha)}
-                    aria-label={formatearFecha(fecha)}
                     aria-pressed={seleccionada}
                     aria-current={
                       mismaFecha(fecha, hoy)
                         ? "date"
                         : undefined
                     }
+                    aria-label={
+                      formatearFecha(fecha) +
+                      (tieneEvento ? ", con sesiones" : "")
+                    }
                     className={[
                       perteneceAlMes ? "" : "muted",
                       seleccionada ? "selected" : "",
+                      tieneEvento ? "has-event" : "",
                     ].filter(Boolean).join(" ")}
                   >
                     {fecha.getDate()}
                   </button>
                 );
               })}
+
             </div>
           </div>
 
-          {/* Conexiones provisionales */}
           <div className="connection-card">
             <span className="date-label">
               ESTADO DE CONEXIÓN
@@ -184,103 +519,284 @@ export default function CalendarioAlumno({
 
             <h3>Conexiones de tu agenda</h3>
 
-            <p>
-              Integraciones en modo de demostración.
-            </p>
+            <p>Integraciones en modo de demostración.</p>
 
-            <button
-              type="button"
-              onClick={() => toggleConnection("Calendar")}
-            >
-              <span className="service-icon">C</span>
+            {["Calendar", "Meet"].map(servicio => (
+              <button
+                key={servicio}
+                type="button"
+                onClick={() => toggleConnection(servicio)}
+              >
+                <span className={
+                  servicio === "Meet"
+                    ? "service-icon meet"
+                    : "service-icon"
+                }>
+                  {servicio === "Meet" ? "M" : "C"}
+                </span>
 
-              <span>
-                <strong>Google Calendar</strong>
-                <small>Conexión simulada</small>
-              </span>
+                <span>
+                  <strong>Google {servicio}</strong>
+                  <small>Conexión simulada</small>
+                </span>
 
-              <b className={
-                connected.includes("Calendar")
-                  ? "online"
-                  : ""
-              }>
-                {connected.includes("Calendar")
-                  ? "Activo"
-                  : "Conectar"}
-              </b>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => toggleConnection("Meet")}
-            >
-              <span className="service-icon meet">M</span>
-
-              <span>
-                <strong>Google Meet</strong>
-                <small>Conexión simulada</small>
-              </span>
-
-              <b className={
-                connected.includes("Meet")
-                  ? "online"
-                  : ""
-              }>
-                {connected.includes("Meet")
-                  ? "Activo"
-                  : "Conectar"}
-              </b>
-            </button>
+                <b className={
+                  connected.includes(servicio)
+                    ? "online"
+                    : ""
+                }>
+                  {connected.includes(servicio)
+                    ? "Activo"
+                    : "Conectar"}
+                </b>
+              </button>
+            ))}
           </div>
+
+          <div className="calendar-notice">
+            <Icon name="bell" size={18} />
+
+            <div>
+              <strong>Tu actividad</strong>
+
+              <p>
+                {confirmaciones.length} asistencias
+                confirmadas · {solicitudes.length} tutorías
+                solicitadas.
+              </p>
+            </div>
+          </div>
+
         </aside>
 
-        {/* Agenda de la fecha seleccionada */}
-        <div className="schedule">
+        <div className="schedule min-w-0">
 
-          <div className="schedule-head">
+          <div className="schedule-head flex-wrap gap-3">
             <div>
               <span className="date-label">
                 SESIONES PROGRAMADAS
               </span>
 
               <h2 aria-live="polite">
-                {mismaFecha(fechaSeleccionada, hoy)
-                  ? "Hoy, "
-                  : ""}
-                {formatearFecha(fechaSeleccionada)}
+                {tituloAgenda}
               </h2>
             </div>
 
             <div className="view-switch">
-              <button type="button" className="active">
-                Día
-              </button>
-              <button type="button" disabled>
-                Semana
-              </button>
-              <button type="button" disabled>
-                Mes
-              </button>
+              {VISTAS.map(opcion => (
+                <button
+                  type="button"
+                  key={opcion.valor}
+                  aria-pressed={vista === opcion.valor}
+                  className={
+                    vista === opcion.valor
+                      ? "active"
+                      : ""
+                  }
+                  onClick={() => setVista(opcion.valor)}
+                >
+                  {opcion.texto}
+                </button>
+              ))}
             </div>
           </div>
 
-          {/* Estado provisional */}
-          <div className="day-divider">
-            <span>
-              {formatearFecha(fechaSeleccionada).toUpperCase()}
-            </span>
-            <i />
-          </div>
+          {sesionesVisibles.length === 0 && (
+            <article className="session-card">
+              <div className="session-info">
+                <h3>No tienes sesiones programadas</h3>
 
-          <article className="session-card">
-            <div className="session-info">
-              <h3>Agenda en preparación</h3>
-              <p>
-                Las sesiones estarán disponibles cuando
-                incorporemos los datos del calendario.
-              </p>
-            </div>
-          </article>
+                <p>
+                  Selecciona otra fecha o consulta
+                  una vista más amplia.
+                </p>
+              </div>
+            </article>
+          )}
+
+          {fechasVisibles.map(fecha => (
+            <section key={fecha} className="mb-4">
+
+              <div className="day-divider">
+                <span>
+                  {formatearFecha(
+                    fechaDesdeClave(fecha)
+                  ).toUpperCase()}
+                </span>
+                <i />
+              </div>
+
+              {sesionesVisibles
+                .filter(sesion => sesion.fecha === fecha)
+                .map(sesion => (
+                  <TarjetaSesion
+                    key={sesion.id}
+                    sesion={sesion}
+                    confirmada={
+                      confirmaciones.includes(sesion.id)
+                    }
+                    onConfirmar={() =>
+                      confirmarAsistencia(sesion.id)
+                    }
+                  />
+                ))}
+
+            </section>
+          ))}
+
+          {mostrarTutoria && (
+            <section className="month-card mt-6">
+
+              <div className="flex items-center justify-between gap-3 mb-4">
+                <h3 className="text-xl font-semibold">
+                  Solicitar tutoría
+                </h3>
+
+                <button
+                  type="button"
+                  aria-label="Cerrar formulario"
+                  onClick={() => setMostrarTutoria(false)}
+                >
+                  ×
+                </button>
+              </div>
+
+              <form
+                onSubmit={solicitarTutoria}
+                className="grid gap-4"
+              >
+                <label className="grid gap-1">
+                  <span>Tema de la tutoría</span>
+
+                  <input
+                    required
+                    maxLength={120}
+                    value={tema}
+                    onChange={e => setTema(e.target.value)}
+                    placeholder="Ej. Análisis financiero"
+                    className="w-full rounded-lg border border-gray-300 p-3"
+                  />
+                </label>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+
+                  <label className="grid gap-1">
+                    <span>Fecha propuesta</span>
+
+                    <input
+                      type="date"
+                      required
+                      min={fechaClave(hoy)}
+                      value={fechaTutoria}
+                      onChange={e =>
+                        setFechaTutoria(e.target.value)
+                      }
+                      className="w-full min-w-0 rounded-lg border border-gray-300 p-3"
+                    />
+                  </label>
+
+                  <label className="grid gap-1">
+                    <span>Hora propuesta</span>
+
+                    <input
+                      type="time"
+                      required
+                      value={horaTutoria}
+                      onChange={e =>
+                        setHoraTutoria(e.target.value)
+                      }
+                      className="w-full min-w-0 rounded-lg border border-gray-300 p-3"
+                    />
+                  </label>
+
+                </div>
+
+                <label className="grid gap-1">
+                  <span>Describe tu consulta</span>
+
+                  <textarea
+                    required
+                    rows={4}
+                    maxLength={1000}
+                    value={mensaje}
+                    onChange={e => setMensaje(e.target.value)}
+                    className="w-full rounded-lg border border-gray-300 p-3"
+                    placeholder="¿En qué necesitas ayuda?"
+                  />
+                </label>
+
+                {error && (
+                  <p role="alert" className="text-red-700">
+                    {error}
+                  </p>
+                )}
+
+                <div className="flex flex-wrap gap-3">
+
+                  <button
+                    type="submit"
+                    className="primary-button"
+                  >
+                    Registrar solicitud de prueba
+                  </button>
+
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    onClick={() =>
+                      setMostrarTutoria(false)
+                    }
+                  >
+                    Cancelar
+                  </button>
+
+                </div>
+              </form>
+
+            </section>
+          )}
+
+          {solicitudes.length > 0 && (
+            <section className="mt-6">
+
+              <div className="day-divider">
+                <span>MIS SOLICITUDES DE TUTORÍA</span>
+                <i />
+              </div>
+
+              {solicitudes.map(solicitud => (
+                <article
+                  key={solicitud.id}
+                  className="session-card"
+                >
+                  <div className="session-info min-w-0">
+
+                    <div className="session-tags">
+                      <span className="status pending">
+                        PENDIENTE · DEMO
+                      </span>
+                    </div>
+
+                    <h3 className="break-words">
+                      {solicitud.tema}
+                    </h3>
+
+                    <p>
+                      {formatearFecha(
+                        fechaDesdeClave(solicitud.fecha)
+                      )} · {solicitud.hora}
+                    </p>
+
+                    <p className="break-words">
+                      {solicitud.mensaje}
+                    </p>
+
+                  </div>
+                </article>
+              ))}
+
+            </section>
+          )}
 
         </div>
       </section>
