@@ -1,8 +1,21 @@
 import { useState } from "react";
 import { Icon } from "../../components/Icon";
 import type { PageProps } from "../../types";
+import CalendarioAlumno from "../alumno/CalendarioAlumno";
 
-export default function Calendario({ role, connected, toggleConnection }: PageProps) {
+export default function Calendario(props: PageProps) {
+  if (props.role === "student") {
+    return <CalendarioAlumno {...props} />;
+  }
+
+  return <CalendarioInstructor {...props} />;
+}
+
+function CalendarioInstructor({
+  role,
+  connected,
+  toggleConnection,
+}: PageProps) {
   const [selectedDay, setSelectedDay] = useState(21);
 
   return (
