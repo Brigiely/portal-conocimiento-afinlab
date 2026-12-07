@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import type { FormEvent } from "react";
 
 import { Icon } from "../../components/Icon";
@@ -83,6 +83,26 @@ function enlaceMeetValido(enlace?: string): boolean {
   }
 }
 
+const CLAVE_ASISTENCIAS =
+  `afinlab-demo-asistencias-${fechaClave(new Date())}`;
+
+function cargarConfirmaciones(): string[] {
+  try {
+    const datos = localStorage.getItem(CLAVE_ASISTENCIAS);
+
+    if (!datos) return [];
+
+    const resultado = JSON.parse(datos);
+
+    return Array.isArray(resultado)
+      ? resultado.filter(
+          item => typeof item === "string"
+        )
+      : [];
+  } catch {
+    return [];
+  }
+}
 // Tarjeta reutilizable para mostrar una sesión.
 function TarjetaSesion({
   sesion,
@@ -204,14 +224,51 @@ export default function CalendarioAlumno({
   const [vista, setVista] =
     useState<VistaCalendario>("dia");
 
-  const [confirmaciones, setConfirmaciones] =
-    useState<string[]>([]);
+ const [confirmaciones, setConfirmaciones] =
+  useState<string[]>(cargarConfirmaciones);
+
+useEffect(() => {
+  function sincronizar(evento: StorageEvent) {
+    if (
+      evento.key === CLAVE_ASISTENCIAS ||
+      evento.key === null
+    ) {
+      setConfirmaciones(cargarConfirmaciones());
+    }
+  }
+
+  window.addEventListener("storage", sincronizar);
+
+  return () => {
+    window.removeEventListener("storage", sincronizar);
+  };
+}, []);
 
   const [solicitudes, setSolicitudes] =
     useState<SolicitudTutoria[]>([]);
 
   const [mostrarTutoria, setMostrarTutoria] =
     useState(false);
+
+  const formularioTutoriaRef =
+  useRef<HTMLElement>(null);
+
+  function irAlFormulario() {
+    formularioTutoriaRef.current?.scrollIntoView({
+      behavior: window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+      ).matches
+        ? "instant"
+        : "smooth",
+      block: "start",
+    });
+  }
+
+  useEffect(() => {
+    if (mostrarTutoria) {
+      irAlFormulario();
+    }
+  }, [mostrarTutoria]);
 
   const [aviso, setAviso] = useState("");
   const [error, setError] = useState("");
@@ -274,31 +331,49 @@ export default function CalendarioAlumno({
   }
 
   function confirmarAsistencia(id: string) {
-    const confirmada = confirmaciones.includes(id);
+  const confirmada = confirmaciones.includes(id);
 
-    setConfirmaciones(actual =>
-      confirmada
-        ? actual.filter(item => item !== id)
-        : [...actual, id]
+  const nuevasConfirmaciones = confirmada
+    ? confirmaciones.filter(item => item !== id)
+    : [...confirmaciones, id];
+
+  setConfirmaciones(nuevasConfirmaciones);
+
+  try {
+    localStorage.setItem(
+      CLAVE_ASISTENCIAS,
+      JSON.stringify(nuevasConfirmaciones)
     );
 
     setAviso(
       confirmada
-        ? "Confirmación cancelada en la demostración."
-        : "Asistencia confirmada en la demostración."
+        ? "Confirmación de asistencia cancelada."
+        : "Asistencia confirmada correctamente."
+    );
+  } catch {
+    setAviso(
+      "Registro actualizado temporalmente. " +
+      "No se pudo guardar en el navegador."
     );
   }
+}
 
   function abrirTutoria() {
-    setFechaTutoria(
-      fechaClave(fechaSeleccionada) >= fechaClave(new Date())
-        ? fechaClave(fechaSeleccionada)
-        : fechaClave(new Date())
-    );
-
-    setError("");
-    setMostrarTutoria(true);
+  if (mostrarTutoria) {
+    irAlFormulario();
+    return;
   }
+
+  setFechaTutoria(
+    fechaClave(fechaSeleccionada) >=
+      fechaClave(new Date())
+      ? fechaClave(fechaSeleccionada)
+      : fechaClave(new Date())
+  );
+
+  setError("");
+  setMostrarTutoria(true);
+}
 
   function solicitarTutoria(evento: FormEvent) {
     evento.preventDefault();
@@ -341,6 +416,20 @@ export default function CalendarioAlumno({
       "Todavía no se ha enviado al instructor."
     );
   }
+  
+  function cancelarTutoria(id: string) {
+  setSolicitudes(actual =>
+    actual.filter(
+      solicitud =>
+        solicitud.id !== id ||
+        solicitud.estado !== "pendiente"
+    )
+  );
+
+  setAviso(
+    "Solicitud de tutoría cancelada en la demostración."
+  );
+}
 
   const tituloAgenda =
     vista === "dia"
@@ -553,19 +642,46 @@ export default function CalendarioAlumno({
             ))}
           </div>
 
-          <div className="calendar-notice">
-            <Icon name="bell" size={18} />
+          
+          <div className="month-card">
+            <span className="date-label">
+              RESUMEN DE ACTIVIDAD
+            </span>
 
-            <div>
-              <strong>Tu actividad</strong>
+            <h3 className="font-semibold text-base mt-2">
+              Tu actividad
+            </h3>
 
-              <p>
-                {confirmaciones.length} asistencias
-                confirmadas · {solicitudes.length} tutorías
-                solicitadas.
-              </p>
+            <div
+              className="grid grid-cols-2 gap-3 mt-4"
+              aria-live="polite"
+            >
+              <div className="bg-lime-50 rounded-xl p-3">
+                <strong className="block text-2xl text-green-900">
+                  {confirmaciones.length}
+                </strong>
+
+                <span className="text-xs text-gray-600">
+                  Asistencias confirmadas
+                </span>
+              </div>
+
+              <div className="bg-amber-50 rounded-xl p-3">
+                <strong className="block text-2xl text-amber-800">
+                  {solicitudes.length}
+                </strong>
+
+                <span className="text-xs text-gray-600">
+                  Tutorías solicitadas
+                </span>
+              </div>
             </div>
+
+            <p className="text-xs text-gray-500 mt-3">
+              Registros de demostración.
+            </p>
           </div>
+
 
         </aside>
 
@@ -645,7 +761,9 @@ export default function CalendarioAlumno({
           ))}
 
           {mostrarTutoria && (
-            <section className="month-card mt-6">
+              <section
+                ref={formularioTutoriaRef}
+                className="month-card mt-6 scroll-mt-28">
 
               <div className="flex items-center justify-between gap-3 mb-4">
                 <h3 className="text-xl font-semibold">
@@ -756,6 +874,7 @@ export default function CalendarioAlumno({
             </section>
           )}
 
+
           {solicitudes.length > 0 && (
             <section className="mt-6">
 
@@ -767,36 +886,50 @@ export default function CalendarioAlumno({
               {solicitudes.map(solicitud => (
                 <article
                   key={solicitud.id}
-                  className="session-card"
+                  className="month-card mb-3"
                 >
-                  <div className="session-info min-w-0">
+                  <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
 
-                    <div className="session-tags">
-                      <span className="status pending">
-                        PENDIENTE · DEMO
-                      </span>
-                    </div>
+                    <span className="status pending">
+                      {solicitud.estado.toUpperCase()} · DEMO
+                    </span>
 
-                    <h3 className="break-words">
-                      {solicitud.tema}
-                    </h3>
-
-                    <p>
-                      {formatearFecha(
-                        fechaDesdeClave(solicitud.fecha)
-                      )} · {solicitud.hora}
-                    </p>
-
-                    <p className="break-words">
-                      {solicitud.mensaje}
-                    </p>
+                    {solicitud.estado === "pendiente" && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          cancelarTutoria(solicitud.id)
+                        }
+                        className="rounded-lg border border-red-100 px-2 py-1 text-xs font-semibold text-red-400 hover:bg-red-50 cursor-pointer"
+                      >
+                        Cancelar solicitud
+                      </button>
+                    )}
 
                   </div>
+
+                  <h4 className="text-base font-semibold wrap-break-word">
+                    {solicitud.tema}
+                  </h4>
+
+                  <p className="text-sm text-gray-500 mt-1">
+                    {formatearFecha(
+                      fechaDesdeClave(solicitud.fecha)
+                    )} · {solicitud.hora}
+                  </p>
+
+                  <div className="bg-gray-50 rounded-lg p-4 mt-3">
+                    <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap wrap-break-word">
+                      {solicitud.mensaje}
+                    </p>
+                  </div>
+
                 </article>
               ))}
 
             </section>
           )}
+
 
         </div>
       </section>
