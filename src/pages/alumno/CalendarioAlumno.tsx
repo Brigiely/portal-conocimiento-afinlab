@@ -252,6 +252,21 @@ useEffect(() => {
 
   const formularioTutoriaRef =
   useRef<HTMLElement>(null);
+  const solicitudesRef =
+  useRef<HTMLElement>(null);
+
+useEffect(() => {
+  if (solicitudes.length > 0) {
+    solicitudesRef.current?.scrollIntoView({
+      behavior: window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+      ).matches
+        ? "instant"
+        : "smooth",
+      block: "start",
+    });
+  }
+}, [solicitudes.length]);
 
   function irAlFormulario() {
     formularioTutoriaRef.current?.scrollIntoView({
@@ -375,47 +390,54 @@ useEffect(() => {
   setMostrarTutoria(true);
 }
 
-  function solicitarTutoria(evento: FormEvent) {
-    evento.preventDefault();
-    setError("");
+  
+function solicitarTutoria(evento: FormEvent) {
+  evento.preventDefault();
+  setError("");
 
-    if (!tema.trim() || !mensaje.trim()) {
-      setError("Completa el tema y el mensaje.");
-      return;
-    }
-
-    const fechaSolicitada = new Date(
-      `${fechaTutoria}T${horaTutoria}`
-    );
-
-    if (
-      !Number.isFinite(fechaSolicitada.getTime()) ||
-      fechaSolicitada.getTime() <= Date.now()
-    ) {
-      setError("Selecciona una fecha y hora futura.");
-      return;
-    }
-
-    const nueva: SolicitudTutoria = {
-      id: crypto.randomUUID(),
-      tema: tema.trim(),
-      fecha: fechaTutoria,
-      hora: horaTutoria,
-      mensaje: mensaje.trim(),
-      estado: "pendiente",
-    };
-
-    setSolicitudes(actual => [...actual, nueva]);
-
-    setTema("");
-    setMensaje("");
-    setMostrarTutoria(false);
-
-    setAviso(
-      "Solicitud registrada en la demostración. " +
-      "Todavía no se ha enviado al instructor."
-    );
+  if (!tema.trim() || !mensaje.trim()) {
+    setError("Completa el tema y el mensaje.");
+    return;
   }
+
+  if (!fechaTutoria || !horaTutoria) {
+    setError("Selecciona una fecha y una hora.");
+    return;
+  }
+
+  const fechaSolicitada = new Date(
+    `${fechaTutoria}T${horaTutoria}`
+  );
+
+  if (
+    !Number.isFinite(fechaSolicitada.getTime()) ||
+    fechaSolicitada.getTime() <= Date.now()
+  ) {
+    setError("Selecciona una fecha y hora futura.");
+    return;
+  }
+
+  const nueva: SolicitudTutoria = {
+    id: globalThis.crypto?.randomUUID?.()
+      ?? `demo-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    tema: tema.trim(),
+    fecha: fechaTutoria,
+    hora: horaTutoria,
+    mensaje: mensaje.trim(),
+    estado: "pendiente",
+  };
+
+  setSolicitudes(actual => [...actual, nueva]);
+
+  setTema("");
+  setMensaje("");
+  setMostrarTutoria(false);
+
+  setAviso(
+    "Solicitud de tutoría registrada correctamente en modo demostración."
+  );
+}
+
   
   function cancelarTutoria(id: string) {
   setSolicitudes(actual =>
@@ -876,7 +898,10 @@ useEffect(() => {
 
 
           {solicitudes.length > 0 && (
-            <section className="mt-6">
+  <section
+    ref={solicitudesRef}
+    className="mt-6 scroll-mt-28"
+  >
 
               <div className="day-divider">
                 <span>MIS SOLICITUDES DE TUTORÍA</span>

@@ -159,3 +159,197 @@ h1 em { font-style: normal; color: #69736f; }
   .content { padding: 25px 16px 40px; }.hero-card { grid-template-columns: 1fr; min-height: 520px; }.hero-copy { padding: 30px 25px; }.hero-visual { min-height: 230px; }.code-window { top: 15px; left: 11%; }
   .workshop-grid, .bottom-grid { grid-template-columns: 1fr; }.workshop-card:last-child { display: block; }.section-heading { align-items: center; }.bottom-grid { margin-top: 25px; }.page-intro{align-items:flex-start;gap:20px}.page-intro .primary-button{display:none}.stats-strip{grid-template-columns:repeat(2,1fr)}.stats-strip>div:nth-child(2){border-right:0}.catalog-toolbar{display:block}.catalog-toolbar>span{display:block;margin-top:12px}.catalog-grid{grid-template-columns:1fr}.course-page{padding:18px 16px 40px}.lesson-video{height:260px}.lesson-heading{display:block}.complete-button{margin-top:15px}.learning-points{grid-template-columns:1fr}.calendar-layout{grid-template-columns:1fr}.calendar-actions .primary-button{display:flex}.calendar-intro{display:block}.calendar-actions{margin-top:16px}.calendar-tools{grid-template-columns:1fr}.session-card{grid-template-columns:42px 3px 1fr}.session-people,.session-more{display:none}.schedule-head{align-items:flex-start}.view-switch button:not(.active){display:none}
 }
+
+/* =====================================================
+   T43 - Mejoras responsive del portal AFINLAB
+   ===================================================== */
+
+/* Tablets y celulares */
+@media (max-width: 980px) {
+
+  /* Evita la superposición del selector de roles */
+  .topbar .role-switch {
+    position: static;
+    bottom: auto;
+    left: auto;
+    transform: none;
+    margin-left: 0;
+    box-shadow: none;
+    z-index: auto;
+    flex-shrink: 0;
+  }
+
+  .topbar .search-box {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .topbar .search-box input {
+    min-width: 0;
+  }
+}
+
+/* Celulares */
+@media (max-width: 700px) {
+
+  /* Encabezado organizado en dos filas */
+  .topbar {
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr) 38px;
+    height: auto;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .topbar .menu-button {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .topbar .search-box {
+    grid-column: 2;
+    grid-row: 1;
+    width: 100%;
+  }
+
+  .topbar .notification {
+    grid-column: 3;
+    grid-row: 1;
+    margin-left: 0;
+  }
+
+  /* Selector Alumno / Instructor */
+  .topbar .role-switch {
+    grid-column: 1 / 3;
+    grid-row: 2;
+    justify-self: start;
+    max-width: 100%;
+  }
+
+  .topbar .role-switch button {
+    font-size: 11px;
+    padding: 9px 10px;
+    white-space: nowrap;
+  }
+
+  /* Botón Crear aporte / Crear sesión */
+  .topbar .primary-button {
+    grid-column: 2 / 4;
+    grid-row: 2;
+    justify-self: end;
+    font-size: 11px;
+    padding: 10px;
+    gap: 5px;
+    white-space: nowrap;
+  }
+
+  /* Botón Solicitar tutoría / Agendar sesión */
+  .calendar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .calendar-actions .primary-button {
+    display: flex;
+    font-size: 12px;
+    padding: 12px 14px;
+    gap: 7px;
+  }
+
+  .calendar-actions .secondary-button {
+    font-size: 12px;
+    padding: 11px 14px;
+  }
+
+  .calendar-page .primary-button {
+    font-size: 12px;
+  }
+
+  .calendar-page .primary-button svg,
+  .topbar .primary-button svg {
+    flex-shrink: 0;
+  }
+
+  /* Mostrar todas las vistas del calendario */
+  .calendar-page .schedule-head {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .calendar-page .view-switch {
+    width: 100%;
+  }
+
+  .calendar-page .view-switch button,
+  .calendar-page .view-switch button:not(.active) {
+    display: block;
+    flex: 1;
+    font-size: 11px;
+    padding: 10px;
+  }
+
+  /* Facilitar el uso de las sesiones */
+  .calendar-page .session-card {
+    grid-template-columns: 38px 3px minmax(0, 1fr);
+    padding: 12px;
+    gap: 9px;
+  }
+
+  .calendar-page .session-info:only-child {
+    grid-column: 1 / -1;
+  }
+
+  .calendar-page .session-info h3 {
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .calendar-page .session-info p {
+    font-size: 11px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .calendar-page .session-buttons {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .calendar-page .meet-button,
+  .calendar-page .outline-button {
+    font-size: 11px;
+    line-height: 1.4;
+  }
+
+  /* Compensa la altura del encabezado al desplazarse */
+  .calendar-page section.scroll-mt-28 {
+    scroll-margin-top: 140px;
+  }
+}
+
+/* Celulares especialmente estrechos */
+@media (max-width: 380px) {
+
+  .topbar .role-switch {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+  }
+
+  .topbar .role-switch button {
+    flex: 1;
+  }
+
+  .topbar .primary-button {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    justify-self: stretch;
+    justify-content: center;
+  }
+
+  .calendar-page section.scroll-mt-28 {
+    scroll-margin-top: 185px;
+  }
+}
+
