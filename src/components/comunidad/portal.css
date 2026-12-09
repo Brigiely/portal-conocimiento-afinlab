@@ -1,0 +1,54 @@
+.topbar-portal .search-box,
+.topbar-portal .search-box input {
+  min-width: 0;
+}
+
+@media (max-width: 980px) {
+  .topbar.topbar-portal {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) 36px auto;
+    grid-template-areas: "menu roles avisos accion" "buscar buscar buscar buscar";
+    gap: 4px 6px;
+    height: auto;
+    padding: 4px 12px;
+  }
+
+  .topbar.topbar-portal .menu-button { grid-area: menu; }
+  .topbar.topbar-portal .notification { grid-area: avisos; }
+  .topbar.topbar-portal .icon-button { width: 36px; height: 44px; }
+
+  .topbar.topbar-portal .role-switch {
+    grid-area: roles;
+    position: static;
+    display: flex;
+    justify-self: start;
+    max-width: 100%;
+    margin: 0;
+    padding: 2px;
+    transform: none;
+    box-shadow: none;
+  }
+
+  .topbar.topbar-portal .role-switch button {
+    flex: none;
+    min-height: 40px;
+    padding: 0 6px;
+    font-size: 10px;
+  }
+
+  .topbar.topbar-portal .topbar-accion {
+    grid-area: accion;
+    justify-self: end;
+    min-height: 44px;
+    padding: 0 8px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .topbar.topbar-portal .search-box {
+    grid-area: buscar;
+    width: 100%;
+    min-height: 32px;
+    padding-inline: 4px;
+  }
+}
